@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Page — Adkesma BEM KM UNAND</title>
+  <link rel="stylesheet" href="admin.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+
+  <main id="loginSection" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-row">
+        <img src="assets/Adkesma.png" alt="Logo Adkesma" />
+        <div>
+          <h1>Admin Adkesma</h1>
+          <p>Khusus bidang Inti &amp; Media</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="stack">
+        <label>
+          NIM
+          <input type="text" id="loginNim" inputmode="numeric" required placeholder="Contoh: 2611531015" />
+        </label>
+        <label>
+          Password
+          <input type="password" id="loginPassword" required placeholder="Password awal atau terbaru" />
+        </label>
+        <button type="submit" class="btn-primary">Masuk</button>
+      </form>
+
+      <p id="loginError" class="msg-error" hidden></p>
+      <a href="index.html" class="back-link">&larr; Kembali ke Dashboard Utama</a>
+    </div>
+  </main>
+
+
+  <div id="adminApp" hidden>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand-row compact">
+          <img src="assets/Adkesma.png" alt="Logo Adkesma" />
+          <div>
+            <strong>Admin Adkesma</strong>
+            <span id="userMeta">NIM · Role</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="openPassModalBtn" class="btn-ghost">Ganti Password</button>
+          <a href="index.html" class="btn-ghost">Dashboard Utama</a>
+          <button type="button" id="logoutBtn" class="btn-danger">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <div class="tabs">
+        <button class="tab-btn active" data-target="panelPengurus" type="button">Pengurus</button>
+        <button class="tab-btn" data-target="panelProker" type="button">Proker</button>
+        <button class="tab-btn" data-target="panelDok" type="button">Dokumentasi</button>
+      </div>
+
+      <p id="statusBanner" class="status-banner" hidden></p>
+
+
+      <section id="panelPengurus" class="panel active">
+        <div class="panel-grid">
+          <form id="pengurusForm" class="card stack">
+            <h2 id="pengurusTitle">Edit / Tambah Pengurus</h2>
+            <input type="hidden" id="pengurusId" />
+            <label>
+              Foto Pribadi (URL atau File)
+              <input type="url" id="pFotoUrl" placeholder="https://... (opsional jika upload file)" />
+              <input type="file" id="pFotoFile" accept="image/*" />
+            </label>
+            <label>Nama Lengkap <input type="text" id="pNama" required /></label>
+            <label>Fakultas <input type="text" id="pFakultas" required placeholder="Contoh: Teknologi Informasi" /></label>
+            <label>Jabatan <input type="text" id="pJabatan" required placeholder="Contoh: Kepala Bidang Media" /></label>
+            <label>
+              Bidang
+              <select id="pBidang" required>
+                <option value="Inti">Inti</option>
+                <option value="Advokasi">Advokasi</option>
+                <option value="Kesma">Kesma</option>
+                <option value="Media">Media</option>
+              </select>
+            </label>
+            <div class="row-btns">
+              <button type="submit" class="btn-primary">Simpan Pengurus</button>
+              <button type="button" id="resetPengurusBtn" class="btn-ghost">Reset</button>
+            </div>
+          </form>
+
+          <div class="card table-wrap">
+            <table>
+              <thead>
+                <tr><th>Nama</th><th>Fakultas</th><th>Jabatan</th><th>Bidang</th><th>Aksi</th></tr>
+              </thead>
+              <tbody id="pengurusBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <section id="panelProker" class="panel">
+        <div class="panel-grid">
+          <form id="prokerForm" class="card stack">
+            <h2 id="prokerTitle">Tambah / Edit Proker</h2>
+            <input type="hidden" id="prokerId" />
+            <label>
+              Bidang
+              <select id="prBidang" required>
+                <option value="Inti">Inti</option>
+                <option value="Advokasi">Advokasi</option>
+                <option value="Kesma">Kesma</option>
+                <option value="Media">Media</option>
+              </select>
+            </label>
+            <label>Nama Proker <input type="text" id="prNama" required /></label>
+            <label>Penjelasan Singkat <textarea id="prPenjelasan" rows="3" required></textarea></label>
+            <label>
+              Progress (<span id="progressLabel">0</span>%)
+              <input type="range" id="prProgress" min="0" max="100" value="0" />
+            </label>
+            <div class="row-btns">
+              <button type="submit" class="btn-primary">Simpan Proker</button>
+              <button type="button" id="resetProkerBtn" class="btn-ghost">Reset</button>
+            </div>
+          </form>
+
+          <div class="card table-wrap">
+            <table>
+              <thead>
+                <tr><th>Bidang</th><th>Proker</th><th>Progress</th><th>Aksi</th></tr>
+              </thead>
+              <tbody id="prokerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <section id="panelDok" class="panel">
+        <div class="panel-grid">
+          <form id="dokForm" class="card stack">
+            <h2 id="dokTitle">Tambah / Edit Dokumentasi</h2>
+            <input type="hidden" id="dokId" />
+            <label>
+              Gambar (URL atau File)
+              <input type="url" id="dFotoUrl" placeholder="https://... (opsional jika upload file)" />
+              <input type="file" id="dFotoFile" accept="image/*" />
+            </label>
+            <label>Bulan Kegiatan <input type="text" id="dBulan" required placeholder="Contoh: Desember 2026" /></label>
+            <label>Nama Kegiatan <input type="text" id="dNama" required /></label>
+            <label>Penjelasan Singkat <textarea id="dPenjelasan" rows="3" required></textarea></label>
+            <div class="row-btns">
+              <button type="submit" class="btn-primary">Simpan Dokumentasi</button>
+              <button type="button" id="resetDokBtn" class="btn-ghost">Reset</button>
+            </div>
+          </form>
+
+          <div class="card table-wrap">
+            <table>
+              <thead>
+                <tr><th>Kegiatan</th><th>Bulan</th><th>Aksi</th></tr>
+              </thead>
+              <tbody id="dokBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+  <div id="passModal" class="modal" hidden>
+    <div class="modal-card">
+      <h3>Ganti Password Akun</h3>
+      <p id="passHint" class="muted">Perbarui password awal agar akun lebih aman.</p>
+      <form id="passForm" class="stack">
+        <label>Password Baru <input type="password" id="newPassword" minlength="6" required /></label>
+        <label>Konfirmasi Password Baru <input type="password" id="confirmPassword" minlength="6" required /></label>
+        <div class="row-btns">
+          <button type="submit" class="btn-primary">Simpan Password</button>
+          <button type="button" id="closePassModalBtn" class="btn-ghost">Tutup</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kementerian Adkesma — BEM KM UNAND</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="videoIntro" class="video-intro">
+  <video
+    id="introVideo"
+    autoplay
+    muted
+    playsinline
+    preload="auto"
+  >
+    <source src="assets/animated.webm" type="video/webm" />
+  </video>
+
+</div>
+
+  <div class="bg-logo-watermark" aria-hidden="true"></div>
+
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="#beranda" class="brand">
+        <img src="assets/Adkesma.png" alt="Logo Adkesma" class="brand-logo" />
+        <div>
+          <span class="brand-title">ADKESMA</span>
+          <span class="brand-sub">BEM KM UNAND</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#beranda">Beranda</a>
+        <a href="#tentang">Tentang</a>
+        <a href="#pengurus">Pengurus</a>
+        <a href="#proker">Program Kerja</a>
+        <a href="#dokumentasi">Dokumentasi</a>
+        <a href="admin.html" class="btn-login-nav">Login</a>
+      </nav>
+
+      <button class="hamburger" id="hamburger" aria-label="Menu">☰</button>
+    </div>
+  </header>
+
+
+  <section id="beranda" class="hero">
+    <div class="hero-overlay"></div>
+    <img
+      src="assets/fotbar.jpg"
+      alt="Foto Bersama Kementerian Adkesma BEM KM UNAND"
+      class="hero-img"
+    />
+    <div class="container hero-content">
+      <div class="hero-logo-wrap">
+        <img src="assets/Adkesma.png" alt="Logo Kementerian Adkesma" class="hero-logo" />
+        <span class="pill">Kementerian Advokasi & Kesejahteraan Mahasiswa</span>
+      </div>
+      <h1>Melayani sepenuh hati, setia dalam mengabdi, merakit makna untuk UNAND yang harmoni</h1>
+      <p>Portal resmi informasi kepengurusan, program kerja, dan dokumentasi kegiatan Kementerian Adkesma BEM KM UNAND.</p>
+      <div class="hero-actions">
+        <a href="#tentang" class="btn-primary">Kenali Adkesma</a>
+        <a href="#proker" class="btn-outline">Lihat Program Kerja</a>
+      </div>
+    </div>
+  </section>
+
+
+  <section id="tentang" class="section">
+    <div class="container about-grid">
+      <div class="about-text">
+        <span class="section-tag">Tentang Kami</span>
+        <h2>Apa itu Adkesma?</h2>
+        <p>
+          Kementerian Advokasi dan Kesejahteraan Mahasiswa (ADKESMA) BEM KM UNAND adalah pusat pelayanan aspirasi, pengawalan kebijakan, dan penguatan kesejahteraan mahasiswa yang dipimpin oleh Menteri bersama Sekretaris Menteri, Bendahara, Kepala Bidang, serta staf dalam tiga bidang utama: Advokasi, Kesma (Kesejahteraan Mahasiswa), dan Media.
+        </p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <h3 id="statPengurus">0</h3>
+            <p>Pengurus Aktif</p>
+          </div>
+          <div class="stat-box">
+            <h3 id="statProker">0</h3>
+            <p>Program Kerja</p>
+          </div>
+          <div class="stat-box">
+            <h3 id="statDok">0</h3>
+            <p>Dokumentasi</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="about-card">
+        <h3>Fokus Utama</h3>
+        <ul>
+          <li><strong>Bidang Advokasi:</strong> Pendampingan kasus, pengawalan kebijakan, dan komunikasi data dengan kampus.</li>
+          <li><strong>Bidang Kesejahteraan Mahasiswa:</strong> Informasi beasiswa, bantuan pendidikan, dan kesejahteraan mahasiswa. </li>
+          <li><strong>Bidang Media:</strong> Publikasi, informasi, dan konten advokasi-kesma.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+
+  <section id="pengurus" class="section bg-soft">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Struktur Organisasi</span>
+        <h2>Pengurus Adkesma</h2>
+        <p>Mengenal jajaran pimpinan dan staf yang bergerak di balik Kementerian Adkesma.</p>
+      </div>
+
+      <div class="filter-bar" id="pengurusFilter">
+        <button class="filter-btn active" data-filter="Semua">Semua</button>
+        <button class="filter-btn" data-filter="Pimpinan">Inti</button>
+        <button class="filter-btn" data-filter="Advokasi">Bidang Advokasi</button>
+        <button class="filter-btn" data-filter="Kesejahteraan">Bidang Kesma</button>
+        <button class="filter-btn" data-filter="Media">Bidang Media</button>
+      </div>
+
+      <div class="grid-pengurus" id="pengurusList"></div>
+    </div>
+  </section>
+
+
+  <section id="proker" class="section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Rencana & Realisasi</span>
+        <h2>Program Kerja</h2>
+        <p>Daftar program kerja dan agenda unggulan Kementerian Adkesma.</p>
+      </div>
+
+      <div class="grid-proker" id="prokerList"></div>
+    </div>
+  </section>
+
+
+  <section id="dokumentasi" class="section bg-soft">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Galeri</span>
+        <h2>Dokumentasi Kegiatan</h2>
+        <p>Jejak langkah dan momen penting dari berbagai kegiatan yang telah terlaksana.</p>
+      </div>
+
+      <div class="grid-dok" id="dokList"></div>
+    </div>
+  </section>
+
+
+  <footer class="footer">
+    <div class="container footer-content">
+      <div class="footer-brand">
+        <img src="assets/Adkesma.png" alt="Logo Adkesma" class="footer-logo" />
+        <div>
+          <strong>Kementerian Adkesma — BEM KM UNAND</strong>
+          <p>Universitas Andalas, Padang, Sumatera Barat</p>
+        </div>
+      </div>
+      <p class="copyright">&copy; 2026 Adkesma BEM KM UNAND</p>
+    </div>
+  </footer>
+
+
+  <div class="modal" id="dokModal">
+    <div class="modal-box">
+      <button class="modal-close" id="modalClose">&times;</button>
+      <img id="modalImg" src="" alt="Preview Dokumentasi" />
+      <div class="modal-body">
+        <span class="badge" id="modalDate"></span>
+        <h3 id="modalTitle"></h3>
+        <p id="modalDesc"></p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
