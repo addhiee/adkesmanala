@@ -17,6 +17,11 @@ const firebaseConfig = {
 };
 
 const ALLOWED_ROLES = new Set(["inti", "media"]);
+const BIDANG_ORDER = ["Inti", "Advokasi", "Kesma", "Media"];
+const INTI_JABATAN_ORDER = ["menteri", "sekretaris menteri", "bendahara"];
+const BIDANG_JABATAN_ORDER = ["kepala bidang", "sekretaris bidang", "staff"];
+const MAX_UPLOAD_BYTES = 700 * 1024;
+
 const hasFirebase = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 let auth = null, db = null, currentUser = null, currentUserDoc = null;
 
@@ -58,7 +63,57 @@ function showAdminView() {
   adminApp.style.display = "block";
 }
 
+function canonicalBidang(raw = "") {
+  const s = String(raw).trim().toLowerCase();
+  if (s === "inti" || s === "pimpinan") return "Inti";
+  if (s === "advokasi" || s === "bidang advokasi") return "Advokasi";
+  if (s === "kesma" || s === "kesejahteraan" || s === "bidang kesma") return "Kesma";
+  if (s === "media" || s === "bidang media") return "Media";
+  return raw || "Lainnya";
+}
 
+function bidangRank(raw = "") {
+  const idx = BIDANG_ORDER.indexOf(canonicalBidang(raw));
+  return idx === -1 ? BIDANG_ORDER.length : idx;
+}
+
+function jabatanRank(jabatan = "", bidang = "") {
+  const j = String(jabatan).trim().toLowerCase();
+  const isInti = canonicalBidang(bidang) === "Inti";
+
+  if (isInti) {
+    if (j.includes("sekretaris menteri") || j.includes("sekmen")) return 1;
+    if (j.includes("menteri")) return 0;
+    if (j.includes("bendahara")) return 2;
+    const idx = INTI_JABATAN_ORDER.findIndex((k) => j.includes(k));
+    return idx === -1 ? INTI_JABATAN_ORDER.length : idx;
+  }
+
+  if (j.includes("kepala bidang") || j.includes("kabid")) return 0;
+  if (j.includes("sekretaris bidang") || j.includes("sekbid")) return 1;
+  if (j.includes("staff") || j.includes("staf")) return 2;
+  const idx = BIDANG_JABATAN_ORDER.findIndex((k) => j.includes(k));
+  return idx === -1 ? BIDANG_JABATAN_ORDER.length : idx;
+}
+
+function toMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.seconds === "number") return ts.seconds * 1000;
+  const parsed = Date.parse(ts);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// Login NIM + Password
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   loginError.hidden = true;
@@ -110,7 +165,7 @@ if (hasFirebase) {
   });
 }
 
-
+// Ganti password mandiri
 document.getElementById("openPassModalBtn").addEventListener("click", () => {
   document.getElementById("passHint").textContent = "Masukkan password baru minimal 6 karakter.";
   passModal.hidden = false;
@@ -132,7 +187,7 @@ document.getElementById("passForm").addEventListener("submit", async (e) => {
   notify("Password berhasil diperbarui.");
 });
 
-
+// Tabs
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -142,7 +197,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   });
 });
 
-
+// Slider progress label
 const prProgress = document.getElementById("prProgress");
 prProgress.addEventListener("input", () => {
   document.getElementById("progressLabel").textContent = prProgress.value;
@@ -152,13 +207,24 @@ async function refreshAll() {
   await Promise.all([renderPengurus(), renderProker(), renderDokumentasi()]);
 }
 
-
+// CRUD Pengurus
 async function renderPengurus() {
   const snap = await getDocs(collection(db, "pengurus"));
+  const items = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => {
+      const diffBidang = bidangRank(a.bidang) - bidangRank(b.bidang);
+      if (diffBidang !== 0) return diffBidang;
+
+      const diffJabatan = jabatanRank(a.jabatan, a.bidang) - jabatanRank(b.jabatan, b.bidang);
+      if (diffJabatan !== 0) return diffJabatan;
+
+      return String(a.nama ?? "").localeCompare(String(b.nama ?? ""), "id");
+    });
+
   const body = document.getElementById("pengurusBody");
   body.innerHTML = "";
-  snap.forEach((d) => {
-    const x = d.data();
+  items.forEach((x) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${x.nama}</td><td>${x.fakultas}</td><td>${x.jabatan}</td><td>${x.bidang}</td><td></td>`;
 
@@ -167,7 +233,7 @@ async function renderPengurus() {
     editBtn.className = "btn-mini";
     editBtn.textContent = "Edit";
     editBtn.onclick = () => {
-      document.getElementById("pengurusId").value = d.id;
+      document.getElementById("pengurusId").value = x.id;
       document.getElementById("pNama").value = x.nama;
       document.getElementById("pFakultas").value = x.fakultas;
       document.getElementById("pJabatan").value = x.jabatan;
@@ -183,8 +249,8 @@ async function renderPengurus() {
     delBtn.onclick = async () => {
       const ok = confirm(`Hapus data pengurus "${x.nama}"?`);
       if (!ok) return;
-      await deleteDoc(doc(db, "pengurus", d.id));
-      if (document.getElementById("pengurusId").value === d.id) {
+      await deleteDoc(doc(db, "pengurus", x.id));
+      if (document.getElementById("pengurusId").value === x.id) {
         document.getElementById("resetPengurusBtn").click();
       }
       await renderPengurus();
@@ -198,29 +264,43 @@ async function renderPengurus() {
 
 document.getElementById("pengurusForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const id = document.getElementById("pengurusId").value;
-  const fileInput = document.getElementById("pFotoFile");
-  let fotoUrl = document.getElementById("pFotoUrl").value.trim();
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
 
-  if (fileInput.files && fileInput.files[0]) {
-    fotoUrl = await fileToDataUrl(fileInput.files[0]);
+  try {
+    const id = document.getElementById("pengurusId").value;
+    const fileInput = document.getElementById("pFotoFile");
+    let fotoUrl = document.getElementById("pFotoUrl").value.trim();
+
+    if (fileInput.files && fileInput.files[0]) {
+      if (fileInput.files[0].size > MAX_UPLOAD_BYTES) {
+        alert("Ukuran foto terlalu besar (maks. ~700 KB). Gunakan URL gambar atau kompres dulu.");
+        return;
+      }
+      fotoUrl = await fileToDataUrl(fileInput.files[0]);
+    }
+
+    const payload = {
+      nama: document.getElementById("pNama").value.trim(),
+      fakultas: document.getElementById("pFakultas").value.trim(),
+      jabatan: document.getElementById("pJabatan").value.trim(),
+      bidang: document.getElementById("pBidang").value,
+      fotoUrl,
+      updatedAt: serverTimestamp()
+    };
+
+    if (id) await updateDoc(doc(db, "pengurus", id), payload);
+    else await addDoc(collection(db, "pengurus"), payload);
+
+    document.getElementById("resetPengurusBtn").click();
+    await renderPengurus();
+    notify("Data pengurus tersimpan.");
+  } catch (err) {
+    console.error("Gagal simpan pengurus:", err);
+    notify(`Gagal menyimpan data pengurus: ${err.message || err}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
-
-  const payload = {
-    nama: document.getElementById("pNama").value.trim(),
-    fakultas: document.getElementById("pFakultas").value.trim(),
-    jabatan: document.getElementById("pJabatan").value.trim(),
-    bidang: document.getElementById("pBidang").value,
-    fotoUrl,
-    updatedAt: serverTimestamp()
-  };
-
-  if (id) await updateDoc(doc(db, "pengurus", id), payload);
-  else await addDoc(collection(db, "pengurus"), payload);
-
-  document.getElementById("resetPengurusBtn").click();
-  await renderPengurus();
-  notify("Data pengurus tersimpan.");
 });
 
 document.getElementById("resetPengurusBtn").addEventListener("click", () => {
@@ -228,20 +308,31 @@ document.getElementById("resetPengurusBtn").addEventListener("click", () => {
   document.getElementById("pengurusId").value = "";
 });
 
-
+// CRUD Proker
 async function renderProker() {
   const snap = await getDocs(collection(db, "proker"));
+  const items = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => {
+      const diffBidang = bidangRank(a.bidang) - bidangRank(b.bidang);
+      if (diffBidang !== 0) return diffBidang;
+
+      const diffProg = (Number(b.progress) || 0) - (Number(a.progress) || 0);
+      if (diffProg !== 0) return diffProg;
+
+      return String(a.nama ?? "").localeCompare(String(b.nama ?? ""), "id");
+    });
+
   const body = document.getElementById("prokerBody");
   body.innerHTML = "";
-  snap.forEach((d) => {
-    const x = d.data();
+  items.forEach((x) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${x.bidang}</td><td><strong>${x.nama}</strong><br><small>${x.penjelasan}</small></td><td>${x.progress}%</td><td></td>`;
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn-mini"; editBtn.textContent = "Edit";
     editBtn.onclick = () => {
-      document.getElementById("prokerId").value = d.id;
+      document.getElementById("prokerId").value = x.id;
       document.getElementById("prBidang").value = x.bidang;
       document.getElementById("prNama").value = x.nama;
       document.getElementById("prPenjelasan").value = x.penjelasan;
@@ -254,8 +345,8 @@ async function renderProker() {
     delBtn.onclick = async () => {
       const ok = confirm(`Hapus proker "${x.nama}"?`);
       if (!ok) return;
-      await deleteDoc(doc(db, "proker", d.id));
-      if (document.getElementById("prokerId").value === d.id) {
+      await deleteDoc(doc(db, "proker", x.id));
+      if (document.getElementById("prokerId").value === x.id) {
         document.getElementById("resetProkerBtn").click();
       }
       await renderProker();
@@ -268,19 +359,29 @@ async function renderProker() {
 
 document.getElementById("prokerForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const id = document.getElementById("prokerId").value;
-  const payload = {
-    bidang: document.getElementById("prBidang").value,
-    nama: document.getElementById("prNama").value.trim(),
-    penjelasan: document.getElementById("prPenjelasan").value.trim(),
-    progress: Number(document.getElementById("prProgress").value),
-    updatedAt: serverTimestamp()
-  };
-  if (id) await updateDoc(doc(db, "proker", id), payload);
-  else await addDoc(collection(db, "proker"), payload);
-  document.getElementById("resetProkerBtn").click();
-  await renderProker();
-  notify("Proker tersimpan.");
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const id = document.getElementById("prokerId").value;
+    const payload = {
+      bidang: document.getElementById("prBidang").value,
+      nama: document.getElementById("prNama").value.trim(),
+      penjelasan: document.getElementById("prPenjelasan").value.trim(),
+      progress: Number(document.getElementById("prProgress").value),
+      updatedAt: serverTimestamp()
+    };
+    if (id) await updateDoc(doc(db, "proker", id), payload);
+    else await addDoc(collection(db, "proker"), payload);
+    document.getElementById("resetProkerBtn").click();
+    await renderProker();
+    notify("Proker tersimpan.");
+  } catch (err) {
+    console.error("Gagal simpan proker:", err);
+    notify(`Gagal menyimpan proker: ${err.message || err}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
 });
 
 document.getElementById("resetProkerBtn").addEventListener("click", () => {
@@ -289,29 +390,27 @@ document.getElementById("resetProkerBtn").addEventListener("click", () => {
   document.getElementById("progressLabel").textContent = "0";
 });
 
-
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
+// CRUD Dokumentasi
 async function renderDokumentasi() {
   const snap = await getDocs(collection(db, "dokumentasi"));
+  const items = snap.docs
+    .map((d, idx) => ({ id: d.id, _idx: idx, ...d.data() }))
+    .sort((a, b) => {
+      const diffTime = toMillis(b.updatedAt ?? b.createdAt) - toMillis(a.updatedAt ?? a.createdAt);
+      if (diffTime !== 0) return diffTime;
+      return b._idx - a._idx;
+    });
+
   const body = document.getElementById("dokBody");
   body.innerHTML = "";
-  snap.forEach((d) => {
-    const x = d.data();
+  items.forEach((x) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td><strong>${x.namaKegiatan}</strong><br><small>${x.penjelasan}</small></td><td>${x.bulan}</td><td></td>`;
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn-mini"; editBtn.textContent = "Edit";
     editBtn.onclick = () => {
-      document.getElementById("dokId").value = d.id;
+      document.getElementById("dokId").value = x.id;
       document.getElementById("dFotoUrl").value = x.fotoUrl || "";
       document.getElementById("dFotoFile").value = "";
       document.getElementById("dBulan").value = x.bulan;
@@ -324,8 +423,8 @@ async function renderDokumentasi() {
     delBtn.onclick = async () => {
       const ok = confirm(`Hapus dokumentasi "${x.namaKegiatan}"?`);
       if (!ok) return;
-      await deleteDoc(doc(db, "dokumentasi", d.id));
-      if (document.getElementById("dokId").value === d.id) {
+      await deleteDoc(doc(db, "dokumentasi", x.id));
+      if (document.getElementById("dokId").value === x.id) {
         document.getElementById("resetDokBtn").click();
       }
       await renderDokumentasi();
@@ -338,51 +437,43 @@ async function renderDokumentasi() {
 
 document.getElementById("dokForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const id = document.getElementById("dokId").value;
-  const fileInput = document.getElementById("dFotoFile");
-  let fotoUrl = document.getElementById("dFotoUrl").value.trim();
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
 
-  if (fileInput.files && fileInput.files[0]) {
-    fotoUrl = await fileToDataUrl(fileInput.files[0]);
+  try {
+    const id = document.getElementById("dokId").value;
+    const fileInput = document.getElementById("dFotoFile");
+    let fotoUrl = document.getElementById("dFotoUrl").value.trim();
+
+    if (fileInput.files && fileInput.files[0]) {
+      if (fileInput.files[0].size > MAX_UPLOAD_BYTES) {
+        alert("Ukuran foto terlalu besar (maks. ~700 KB). Gunakan URL gambar atau kompres dulu.");
+        return;
+      }
+      fotoUrl = await fileToDataUrl(fileInput.files[0]);
+    }
+
+    const payload = {
+      fotoUrl,
+      bulan: document.getElementById("dBulan").value.trim(),
+      namaKegiatan: document.getElementById("dNama").value.trim(),
+      penjelasan: document.getElementById("dPenjelasan").value.trim(),
+      updatedAt: serverTimestamp()
+    };
+    if (id) await updateDoc(doc(db, "dokumentasi", id), payload);
+    else await addDoc(collection(db, "dokumentasi"), payload);
+    document.getElementById("resetDokBtn").click();
+    await renderDokumentasi();
+    notify("Dokumentasi tersimpan.");
+  } catch (err) {
+    console.error("Gagal simpan dokumentasi:", err);
+    notify(`Gagal menyimpan dokumentasi: ${err.message || err}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
-
-  const payload = {
-    fotoUrl,
-    bulan: document.getElementById("dBulan").value.trim(),
-    namaKegiatan: document.getElementById("dNama").value.trim(),
-    penjelasan: document.getElementById("dPenjelasan").value.trim(),
-    updatedAt: serverTimestamp()
-  };
-  if (id) await updateDoc(doc(db, "dokumentasi", id), payload);
-  else await addDoc(collection(db, "dokumentasi"), payload);
-  document.getElementById("resetDokBtn").click();
-  await renderDokumentasi();
-  notify("Dokumentasi tersimpan.");
 });
 
 document.getElementById("resetDokBtn").addEventListener("click", () => {
   document.getElementById("dokForm").reset();
   document.getElementById("dokId").value = "";
 });
-
-const BIDANG_ORDER = ["Inti", "Advokasi", "Kesma", "Media"];
-const JABATAN_ORDER = ["Menteri", "Sekretaris", "Bendahara", "Kepala Bidang", "Sekretaris Bidang", "Staff"];
-
-function bidangRank(bidang = "") {
-  const idx = BIDANG_ORDER.indexOf(String(bidang).trim());
-  return idx === -1 ? BIDANG_ORDER.length : idx;
-}
-
-function jabatanRank(jabatan = "") {
-  const j = String(jabatan).toLowerCase();
-  const idx = JABATAN_ORDER.findIndex((label) => j.includes(label.toLowerCase()));
-  return idx === -1 ? JABATAN_ORDER.length : idx;
-}
-
-function toMillis(ts) {
-  if (!ts) return 0;
-  if (typeof ts.toMillis === "function") return ts.toMillis();
-  if (typeof ts.seconds === "number") return ts.seconds * 1000;
-  const parsed = Date.parse(ts);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
