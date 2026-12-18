@@ -364,3 +364,25 @@ document.getElementById("resetDokBtn").addEventListener("click", () => {
   document.getElementById("dokForm").reset();
   document.getElementById("dokId").value = "";
 });
+
+const BIDANG_ORDER = ["Inti", "Advokasi", "Kesma", "Media"];
+const JABATAN_ORDER = ["Menteri", "Sekretaris", "Bendahara", "Kepala Bidang", "Sekretaris Bidang", "Staff"];
+
+function bidangRank(bidang = "") {
+  const idx = BIDANG_ORDER.indexOf(String(bidang).trim());
+  return idx === -1 ? BIDANG_ORDER.length : idx;
+}
+
+function jabatanRank(jabatan = "") {
+  const j = String(jabatan).toLowerCase();
+  const idx = JABATAN_ORDER.findIndex((label) => j.includes(label.toLowerCase()));
+  return idx === -1 ? JABATAN_ORDER.length : idx;
+}
+
+function toMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.seconds === "number") return ts.seconds * 1000;
+  const parsed = Date.parse(ts);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
