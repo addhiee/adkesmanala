@@ -5,7 +5,6 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-
 const firebaseConfig = {
   apiKey: "AIzaSyDeeTDMmd2IE9NK6uqOm3EldUPkI2jEQ6I",
   authDomain: "adkesmanala.firebaseapp.com",
@@ -16,16 +15,24 @@ const firebaseConfig = {
   measurementId: "G-NEZEFSNDKV"
 };
 
+const DEFAULT_FOTO_PENGURUS =
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80";
+const DEFAULT_FOTO_DOK =
+  "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=800&q=80";
 
-const fallbackPengurus = [];
+const BIDANG_ORDER = ["Inti", "Advokasi", "Kesma", "Media"];
+const JABATAN_ORDER = [
+  "Menteri",
+  "Sekretaris",
+  "Bendahara",
+  "Kepala Bidang",
+  "Sekretaris Bidang",
+  "Staff"
+];
 
-const fallbackProker = [];
-
-const fallbackDokumentasi = [];
-
-let dataPengurus = [...fallbackPengurus];
-let dataProker = [...fallbackProker];
-let dataDokumentasi = [...fallbackDokumentasi];
+let dataPengurus = [];
+let dataProker = [];
+let dataDokumentasi = [];
 let currentFilter = "Semua";
 
 function escapeHtml(str = "") {
@@ -36,10 +43,60 @@ function escapeHtml(str = "") {
     .replaceAll('"', "&quot;");
 }
 
-function normalizeBidang(bidang = "") {
-  if (bidang === "Inti") return "Pimpinan";
-  if (bidang === "Kesma") return "Kesejahteraan";
-  return bidang || "Pimpinan";
+function canonicalBidang(raw = "") {
+  const s = String(raw).trim().toLowerCase();
+  if (s === "inti" || s === "pimpinan") return "Inti";
+  if (s === "advokasi" || s === "bidang advokasi") return "Advokasi";
+  if (s === "kesma" || s === "kesejahteraan" || s === "bidang kesma") return "Kesma";
+  if (s === "media" || s === "bidang media") return "Media";
+  return raw || "Lainnya";
+}
+
+function normalizeFilterBidang(filter = "Semua") {
+  if (filter === "Pimpinan") return "Inti";
+  if (filter === "Kesejahteraan") return "Kesma";
+  return filter;
+}
+
+function bidangRank(raw = "") {
+  const idx = BIDANG_ORDER.indexOf(canonicalBidang(raw));
+  return idx === -1 ? BIDANG_ORDER.length : idx;
+}
+
+function jabatanRank(jabatan = "") {
+  const j = String(jabatan).toLowerCase();
+  const idx = JABATAN_ORDER.findIndex((label) => j.includes(label.toLowerCase()));
+  return idx === -1 ? JABATAN_ORDER.length : idx;
+}
+
+function toMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (typeof ts.seconds === "number") return ts.seconds * 1000;
+  const parsed = Date.parse(ts);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function sortByBidang(list, field = "bidang") {
+  return [...list].sort((a, b) => {
+    const diffBidang = bidangRank(a[field] ?? a.divisi) - bidangRank(b[field] ?? b.divisi);
+    if (diffBidang !== 0) return diffBidang;
+
+    const diffJabatan = jabatanRank(a.jabatan) - jabatanRank(b.jabatan);
+    if (diffJabatan !== 0) return diffJabatan;
+
+    const namaA = String(a.nama ?? a.judul ?? "").toLowerCase();
+    const namaB = String(b.nama ?? b.judul ?? "").toLowerCase();
+    return namaA.localeCompare(namaB, "id");
+  });
+}
+
+function sortDokumentasiNewest(list) {
+  return [...list].sort((a, b) => {
+    const timeDiff = toMillis(b.updatedAt ?? b.createdAt) - toMillis(a.updatedAt ?? a.createdAt);
+    if (timeDiff !== 0) return timeDiff;
+    return (b._docIndex ?? 0) - (a._docIndex ?? 0);
+  });
 }
 
 function updateStats() {
@@ -48,28 +105,31 @@ function updateStats() {
   document.getElementById("statDok").textContent = dataDokumentasi.length;
 }
 
-
+// Render Pengurus + Filter
 const pengurusList = document.getElementById("pengurusList");
 function renderPengurus(filter = currentFilter) {
   currentFilter = filter;
+  const targetBidang = normalizeFilterBidang(filter);
+  const sorted = sortByBidang(dataPengurus, "bidang");
+
   const filtered =
-    filter === "Semua"
-      ? dataPengurus
-      : dataPengurus.filter((p) => normalizeBidang(p.divisi ?? p.bidang) === filter);
+    targetBidang === "Semua"
+      ? sorted
+      : sorted.filter((p) => canonicalBidang(p.bidang ?? p.divisi) === targetBidang);
 
   pengurusList.innerHTML = filtered
     .map((p) => {
-      const divisiLabel = p.divisi ?? p.bidang ?? "";
-      const fotoUrl = p.foto ?? p.fotoUrl ?? fallbackPengurus[0].foto;
+      const divisiLabel = canonicalBidang(p.bidang ?? p.divisi);
+      const fotoUrl = p.foto || p.fotoUrl || DEFAULT_FOTO_PENGURUS;
       const fakultasHtml = p.fakultas ? `<small>${escapeHtml(p.fakultas)}</small>` : "";
       return `
         <div class="card-pengurus">
           <img src="${escapeHtml(fotoUrl)}" alt="${escapeHtml(p.nama)}" />
           <div class="info">
             <h4>${escapeHtml(p.nama)}</h4>
-            ${fakultasHtml}             
+            ${fakultasHtml}
             <h4>${escapeHtml(p.jabatan)}</h4>
-            <span class="role-pill">${escapeHtml(divisiLabel)}</span>           
+            <span class="role-pill">${escapeHtml(divisiLabel)}</span>
           </div>
         </div>
       `;
@@ -85,7 +145,7 @@ document.querySelectorAll(".filter-btn").forEach((btn) => {
   });
 });
 
-
+// Render Program Kerja
 const prokerList = document.getElementById("prokerList");
 function resolveProkerStatus(pr) {
   if (pr.status) return { cls: pr.status, label: String(pr.status).toUpperCase() };
@@ -96,10 +156,11 @@ function resolveProkerStatus(pr) {
 }
 
 function renderProker() {
-  prokerList.innerHTML = dataProker
+  const sorted = sortByBidang(dataProker, "bidang");
+  prokerList.innerHTML = sorted
     .map((pr) => {
       const judul = pr.judul ?? pr.nama ?? "";
-      const divisi = pr.divisi ?? pr.bidang ?? "";
+      const divisi = canonicalBidang(pr.divisi ?? pr.bidang);
       const deskripsi = pr.deskripsi ?? pr.penjelasan ?? "";
       const st = resolveProkerStatus(pr);
       return `
@@ -116,16 +177,19 @@ function renderProker() {
     .join("");
 }
 
-
+// Render Dokumentasi + Modal
 const dokModal = document.getElementById("dokModal");
 const dokList = document.getElementById("dokList");
 
 function renderDokumentasi() {
-  dokList.innerHTML = dataDokumentasi
+  const sorted = sortDokumentasiNewest(dataDokumentasi);
+  dataDokumentasi = sorted;
+
+  dokList.innerHTML = sorted
     .map((d, idx) => {
       const judul = d.judul ?? d.namaKegiatan ?? "";
       const tanggal = d.tanggal ?? d.bulan ?? "";
-      const foto = d.foto ?? d.fotoUrl ?? fallbackDokumentasi[0].foto;
+      const foto = d.foto || d.fotoUrl || DEFAULT_FOTO_DOK;
       return `
         <div class="card-dok" onclick="openModal(${idx})">
           <img src="${escapeHtml(foto)}" alt="${escapeHtml(judul)}" />
@@ -142,7 +206,7 @@ function renderDokumentasi() {
 window.openModal = (idx) => {
   const d = dataDokumentasi[idx];
   if (!d) return;
-  document.getElementById("modalImg").src = d.foto ?? d.fotoUrl ?? fallbackDokumentasi[0].foto;
+  document.getElementById("modalImg").src = d.foto || d.fotoUrl || DEFAULT_FOTO_DOK;
   document.getElementById("modalDate").textContent = d.tanggal ?? d.bulan ?? "";
   document.getElementById("modalTitle").textContent = d.judul ?? d.namaKegiatan ?? "";
   document.getElementById("modalDesc").textContent = d.deskripsi ?? d.penjelasan ?? "";
@@ -154,17 +218,17 @@ dokModal.addEventListener("click", (e) => {
   if (e.target === dokModal) dokModal.classList.remove("show");
 });
 
-
+// Mobile Menu
 const hamburger = document.getElementById("hamburger");
 const navLinks = document.getElementById("navLinks");
 hamburger.addEventListener("click", () => navLinks.classList.toggle("open"));
 
-
+// Video Opening / Splash Screen
 const videoIntro = document.getElementById("videoIntro");
 const introVideo = document.getElementById("introVideo");
 const skipIntro = document.getElementById("skipIntro");
 
-const MAX_INTRO_MS = 5000; 
+const MAX_INTRO_MS = 5000;
 
 if (videoIntro && introVideo) {
   document.body.classList.add("intro-active");
@@ -198,31 +262,29 @@ if (videoIntro && introVideo) {
   }
 }
 
-
 updateStats();
 renderPengurus();
 renderProker();
 renderDokumentasi();
-
 
 if (firebaseConfig.apiKey && firebaseConfig.projectId) {
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
 
   onSnapshot(collection(db, "pengurus"), (snap) => {
-    dataPengurus = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    dataPengurus = snap.docs.map((d, idx) => ({ id: d.id, _docIndex: idx, ...d.data() }));
     updateStats();
     renderPengurus();
   });
 
   onSnapshot(collection(db, "proker"), (snap) => {
-    dataProker = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    dataProker = snap.docs.map((d, idx) => ({ id: d.id, _docIndex: idx, ...d.data() }));
     updateStats();
     renderProker();
   });
 
   onSnapshot(collection(db, "dokumentasi"), (snap) => {
-    dataDokumentasi = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    dataDokumentasi = snap.docs.map((d, idx) => ({ id: d.id, _docIndex: idx, ...d.data() }));
     updateStats();
     renderDokumentasi();
   });
