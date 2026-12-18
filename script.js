@@ -21,14 +21,8 @@ const DEFAULT_FOTO_DOK =
   "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=800&q=80";
 
 const BIDANG_ORDER = ["Inti", "Advokasi", "Kesma", "Media"];
-const JABATAN_ORDER = [
-  "Menteri",
-  "Sekretaris",
-  "Bendahara",
-  "Kepala Bidang",
-  "Sekretaris Bidang",
-  "Staff"
-];
+const INTI_JABATAN_ORDER = ["menteri", "sekretaris menteri", "bendahara"];
+const BIDANG_JABATAN_ORDER = ["kepala bidang", "sekretaris bidang", "staff"];
 
 let dataPengurus = [];
 let dataProker = [];
@@ -63,10 +57,23 @@ function bidangRank(raw = "") {
   return idx === -1 ? BIDANG_ORDER.length : idx;
 }
 
-function jabatanRank(jabatan = "") {
-  const j = String(jabatan).toLowerCase();
-  const idx = JABATAN_ORDER.findIndex((label) => j.includes(label.toLowerCase()));
-  return idx === -1 ? JABATAN_ORDER.length : idx;
+function jabatanRank(jabatan = "", bidang = "") {
+  const j = String(jabatan).trim().toLowerCase();
+  const isInti = canonicalBidang(bidang) === "Inti";
+
+  if (isInti) {
+    if (j.includes("sekretaris menteri") || j.includes("sekmen")) return 1;
+    if (j.includes("menteri")) return 0;
+    if (j.includes("bendahara")) return 2;
+    const idx = INTI_JABATAN_ORDER.findIndex((k) => j.includes(k));
+    return idx === -1 ? INTI_JABATAN_ORDER.length : idx;
+  }
+
+  if (j.includes("kepala bidang") || j.includes("kabid")) return 0;
+  if (j.includes("sekretaris bidang") || j.includes("sekbid")) return 1;
+  if (j.includes("staff") || j.includes("staf")) return 2;
+  const idx = BIDANG_JABATAN_ORDER.findIndex((k) => j.includes(k));
+  return idx === -1 ? BIDANG_JABATAN_ORDER.length : idx;
 }
 
 function toMillis(ts) {
@@ -77,16 +84,36 @@ function toMillis(ts) {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-function sortByBidang(list, field = "bidang") {
+function sortPengurus(list) {
   return [...list].sort((a, b) => {
-    const diffBidang = bidangRank(a[field] ?? a.divisi) - bidangRank(b[field] ?? b.divisi);
+    const bidangA = a.bidang ?? a.divisi ?? "";
+    const bidangB = b.bidang ?? b.divisi ?? "";
+
+    const diffBidang = bidangRank(bidangA) - bidangRank(bidangB);
     if (diffBidang !== 0) return diffBidang;
 
-    const diffJabatan = jabatanRank(a.jabatan) - jabatanRank(b.jabatan);
+    const diffJabatan = jabatanRank(a.jabatan, bidangA) - jabatanRank(b.jabatan, bidangB);
     if (diffJabatan !== 0) return diffJabatan;
 
-    const namaA = String(a.nama ?? a.judul ?? "").toLowerCase();
-    const namaB = String(b.nama ?? b.judul ?? "").toLowerCase();
+    return String(a.nama ?? "").localeCompare(String(b.nama ?? ""), "id");
+  });
+}
+
+function sortProker(list, direction = "desc") {
+  return [...list].sort((a, b) => {
+    const bidangA = a.bidang ?? a.divisi ?? "";
+    const bidangB = b.bidang ?? b.divisi ?? "";
+
+    const diffBidang = bidangRank(bidangA) - bidangRank(bidangB);
+    if (diffBidang !== 0) return diffBidang;
+
+    const progA = Number(a.progress) || 0;
+    const progB = Number(b.progress) || 0;
+    const diffProgress = direction === "asc" ? progA - progB : progB - progA;
+    if (diffProgress !== 0) return diffProgress;
+
+    const namaA = String(a.nama ?? a.judul ?? "");
+    const namaB = String(b.nama ?? b.judul ?? "");
     return namaA.localeCompare(namaB, "id");
   });
 }
@@ -100,17 +127,21 @@ function sortDokumentasiNewest(list) {
 }
 
 function updateStats() {
-  document.getElementById("statPengurus").textContent = dataPengurus.length;
-  document.getElementById("statProker").textContent = dataProker.length;
-  document.getElementById("statDok").textContent = dataDokumentasi.length;
+  const elPengurus = document.getElementById("statPengurus");
+  const elProker = document.getElementById("statProker");
+  const elDok = document.getElementById("statDok");
+  if (elPengurus) elPengurus.textContent = dataPengurus.length;
+  if (elProker) elProker.textContent = dataProker.length;
+  if (elDok) elDok.textContent = dataDokumentasi.length;
 }
 
 // Render Pengurus + Filter
 const pengurusList = document.getElementById("pengurusList");
 function renderPengurus(filter = currentFilter) {
+  if (!pengurusList) return;
   currentFilter = filter;
   const targetBidang = normalizeFilterBidang(filter);
-  const sorted = sortByBidang(dataPengurus, "bidang");
+  const sorted = sortPengurus(dataPengurus);
 
   const filtered =
     targetBidang === "Semua"
@@ -156,7 +187,8 @@ function resolveProkerStatus(pr) {
 }
 
 function renderProker() {
-  const sorted = sortByBidang(dataProker, "bidang");
+  if (!prokerList) return;
+  const sorted = sortProker(dataProker, "desc");
   prokerList.innerHTML = sorted
     .map((pr) => {
       const judul = pr.judul ?? pr.nama ?? "";
@@ -182,6 +214,7 @@ const dokModal = document.getElementById("dokModal");
 const dokList = document.getElementById("dokList");
 
 function renderDokumentasi() {
+  if (!dokList) return;
   const sorted = sortDokumentasiNewest(dataDokumentasi);
   dataDokumentasi = sorted;
 
@@ -205,7 +238,7 @@ function renderDokumentasi() {
 
 window.openModal = (idx) => {
   const d = dataDokumentasi[idx];
-  if (!d) return;
+  if (!d || !dokModal) return;
   document.getElementById("modalImg").src = d.foto || d.fotoUrl || DEFAULT_FOTO_DOK;
   document.getElementById("modalDate").textContent = d.tanggal ?? d.bulan ?? "";
   document.getElementById("modalTitle").textContent = d.judul ?? d.namaKegiatan ?? "";
@@ -213,15 +246,15 @@ window.openModal = (idx) => {
   dokModal.classList.add("show");
 };
 
-document.getElementById("modalClose").addEventListener("click", () => dokModal.classList.remove("show"));
-dokModal.addEventListener("click", (e) => {
+document.getElementById("modalClose")?.addEventListener("click", () => dokModal?.classList.remove("show"));
+dokModal?.addEventListener("click", (e) => {
   if (e.target === dokModal) dokModal.classList.remove("show");
 });
 
 // Mobile Menu
 const hamburger = document.getElementById("hamburger");
 const navLinks = document.getElementById("navLinks");
-hamburger.addEventListener("click", () => navLinks.classList.toggle("open"));
+hamburger?.addEventListener("click", () => navLinks?.classList.toggle("open"));
 
 // Video Opening / Splash Screen
 const videoIntro = document.getElementById("videoIntro");
